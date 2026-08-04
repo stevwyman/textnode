@@ -3,7 +3,8 @@ from fastapi.responses import JSONResponse
 import easyocr
 import logging
 import io
-from PIL import Image # 🔥 Neu importieren
+import fitz  # 🔥 NEU: PyMuPDF importieren
+from PIL import Image
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -22,25 +23,52 @@ def extract_text(file: UploadFile = File(...)):
         contents = file.file.read()
         logger.info(f"Datei gelesen ({len(contents)} Bytes).")
         
-        # 🔥 NEU: Bildgröße für den RAM optimieren
-        image = Image.open(io.BytesIO(contents))
-        
-        # Wenn das Bild breiter oder höher als 1600 Pixel ist, skalieren wir es proportional herunter
-        max_size = 1600
-        if image.width > max_size or image.height > max_size:
-            image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-            logger.info(f"Bild auf {image.width}x{image.height} verkleinert, um RAM zu sparen.")
-            
-            # Verkleinertes Bild zurück in Bytes wandeln
-            img_byte_arr = io.BytesIO()
-            image.save(img_byte_arr, format=image.format or 'JPEG')
-            contents = img_byte_arr.getvalue()
+        all_text = []
 
-        logger.info("Starte OCR-Analyse...")
-        results = reader.readtext(contents, detail=0, paragraph=True)
+        # ---------------------------------------------------------
+        # 1. PDF-Verarbeitung
+        # ---------------------------------------------------------
+        if file.filename.lower().endswith(".pdf"):
+            logger.info("PDF erkannt. Konvertiere Seiten in Bilder...")
+            
+            # Öffne das PDF aus dem Arbeitsspeicher
+            doc = fitz.open(stream=contents, filetype="pdf")
+            
+            for page_num in range(len(doc)):
+                logger.info(f"Verarbeite PDF-Seite {page_num + 1} von {len(doc)}...")
+                page = doc.load_page(page_num)
+                
+                # Rendere die Seite als Bild (dpi=150 reicht meist für OCR und spart RAM)
+                pix = page.get_pixmap(dpi=150)
+                img_bytes = pix.tobytes("png")
+                
+                # Führe OCR auf diesem Seitenbild aus
+                results = reader.readtext(img_bytes, detail=0, paragraph=True)
+                all_text.extend(results)
+                
+        # ---------------------------------------------------------
+        # 2. Standard-Bildverarbeitung (Dein bisheriger Code)
+        # ---------------------------------------------------------
+        else:
+            image = Image.open(io.BytesIO(contents))
+            
+            max_size = 1600
+            if image.width > max_size or image.height > max_size:
+                image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+                logger.info(f"Bild auf {image.width}x{image.height} verkleinert.")
+                
+                img_byte_arr = io.BytesIO()
+                image.save(img_byte_arr, format=image.format or 'JPEG')
+                contents = img_byte_arr.getvalue()
+
+            logger.info("Starte OCR-Analyse...")
+            results = reader.readtext(contents, detail=0, paragraph=True)
+            all_text.extend(results)
+            
         logger.info("OCR-Analyse erfolgreich beendet!")
         
-        extracted_string = "\n\n".join(results)
+        # Alle gefundenen Textblöcke (aus allen Seiten) zusammensetzen
+        extracted_string = "\n\n".join(all_text)
         return JSONResponse(content={"text": extracted_string})
         
     except Exception as exc:

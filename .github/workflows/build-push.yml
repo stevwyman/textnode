@@ -61,6 +61,9 @@ jobs:
       # --------------------------------------------------------
       # 2.1.4  Set up Docker Buildx (multi‑arch, caching)
       # --------------------------------------------------------
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+      
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -84,6 +87,7 @@ jobs:
           context: .
           file: Dockerfile                     # Pfad zu deinem Docker‑File (standard)
           push: true
+          platforms: linux/amd64,linux/arm64
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.LATEST_TAG }}
             ${{ env.IMAGE_NAME }}:${{ env.SHA_TAG }}
@@ -99,3 +103,4 @@ jobs:
           echo "✅ Image ${{ env.IMAGE_NAME }}:${{ env.LATEST_TAG }} pushed."
           echo "   – SHA tag: ${{ env.SHA_TAG }}"
           echo "   – Branch tag: ${{ env.BRANCH_TAG }}"
+          echo "   – Architectures: linux/amd64, linux/arm64"
