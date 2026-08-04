@@ -1,22 +1,51 @@
 # syntax=docker/dockerfile:1
-FROM python:3.13-slim-bullseye
 
+# ==========================================
+# Stage 1: Builder
+# ==========================================
+FROM registry.access.redhat.com/hi/python:3.14-builder AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER root
 WORKDIR /app
-
-# System-Abhängigkeiten für Bildverarbeitung (wie bei DeepFace)
-RUN rm -f /etc/apt/apt.conf.d/docker-clean; echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
-    libglib2.0-0 libsm6 libxext6 libxrender1
 
 COPY requirements.txt .
 
-# PIP-Installation mit Cache (extrem hilfreich bei den Torch-Paketen)
+# Use BuildKit cache mount for pip to dramatically speed up Torch/DeepFace installs
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -r requirements.txt
+    python3 -m venv /opt/venv && \
+    /opt/venv/bin/pip install -r requirements.txt
 
-COPY . .
+# ==========================================
+# Stage 2: Final (Rootless & No Bash)
+# ==========================================
+FROM registry.access.redhat.com/hi/python:latest AS final
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+USER root
+WORKDIR /app
+
+# Install system dependencies using Red Hat's package manager (microdnf)
+# Maps to: libglib2.0-0 -> glib2, libsm6 -> libSM, libxext6 -> libXext, libxrender1 -> libXrender
+RUN --mount=type=cache,target=/var/cache/yum \
+    microdnf install -y glib2 libSM libXext libXrender mesa-libGL && \
+    microdnf clean all
+
+# Copy the venv and set ownership to rootless user (1001)
+COPY --from=builder --chown=1001:0 /opt/venv /opt/venv
+
+# Copy application files and set ownership
+COPY --chown=1001:0 . .
 
 EXPOSE 8001
-CMD ["uvicorn", "service:app", "--host", "0.0.0.0", "--port", "8001"]
+
+# Switch to the non-root user
+USER 1001
+
+# Execute uvicorn directly from the virtual environment bin folder
+CMD ["/opt/venv/bin/uvicorn", "service:app", "--host", "0.0.0.0", "--port", "8001"]
