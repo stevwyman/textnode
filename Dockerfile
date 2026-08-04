@@ -30,12 +30,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 USER root
 WORKDIR /app
 
-# Install system dependencies using Red Hat's package manager (microdnf)
-# Maps to: libglib2.0-0 -> glib2, libsm6 -> libSM, libxext6 -> libXext, libxrender1 -> libXrender
-RUN --mount=type=cache,target=/var/cache/yum \
-    microdnf install -y glib2 libSM libXext libXrender mesa-libGL && \
-    microdnf clean all
-
 # Copy the venv and set ownership to rootless user (1001)
 COPY --from=builder --chown=1001:0 /opt/venv /opt/venv
 
