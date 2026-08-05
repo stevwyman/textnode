@@ -38,4 +38,4 @@ COPY --chown=1001:0 . .
 USER 1001
 
 # Execute uvicorn directly from the virtual environment bin folder
-CMD ["/opt/venv/bin/uvicorn", "service:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["/opt/venv/bin/uvicorn", "service:app", "--host", "0.0.0.0", "--port", "8000"]
