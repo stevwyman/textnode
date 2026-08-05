@@ -12,7 +12,11 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="EasyOCR-Service")
 
 logger.info("Lade EasyOCR Modelle (CPU)...")
-reader = easyocr.Reader(['de', 'en'], gpu=False)
+reader = easyocr.Reader(
+    ['de', 'en'], 
+    gpu=False,
+    model_storage_directory='/app/.EasyOCR/model'  # Expliziter, rootless Pfad
+)
 logger.info("Modelle geladen! Server ist bereit.")
 
 @app.post("/extract")
