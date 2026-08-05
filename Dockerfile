@@ -1,7 +1,5 @@
-# syntax=docker/dockerfile:1
-
 # ==========================================
-# Stage 1: Builder
+# Stage 1️⃣ Builder
 # ==========================================
 FROM registry.access.redhat.com/hi/python:3.14-builder AS builder
 
@@ -19,7 +17,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     /opt/venv/bin/pip install -r requirements.txt
 
 # ==========================================
-# Stage 2: Final (Rootless & No Bash)
+# Stage 2️⃣ Final (Rootless & No Bash)
 # ==========================================
 FROM registry.access.redhat.com/hi/python:latest AS final
 
@@ -35,8 +33,6 @@ COPY --from=builder --chown=1001:0 /opt/venv /opt/venv
 
 # Copy application files and set ownership
 COPY --chown=1001:0 . .
-
-EXPOSE 8001
 
 # Switch to the non-root user
 USER 1001
