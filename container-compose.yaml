@@ -1,14 +1,23 @@
 services:
-  ocr:
+  textnode:
     #image: stevwyman/textnode:latest
     image: localhost/textnode:latest
-    container_name: ocr_service
-    ports:
-      - 8002:8001
+    container_name: textnode
     restart: unless-stopped
+    networks:
+      - backend_net
     volumes:
-      - weights:/root/.EasyOCR/model
+      - weights:/app/.EasyOCR/model
+    environment:
+      OCR_RECOGNITION_API_KEY: ${OCR_RECOGNITION_API_KEY:?set OCR_RECOGNITION_API_KEY in the deployment environment}
+    mem_limit: 2g
+    pids_limit: 256
 
 volumes:
   weights:
     name: easyocr_models
+
+networks:
+  backend_net:
+    external: true
+    name: genview_network
